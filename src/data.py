@@ -6,22 +6,26 @@ CLASS_NAMES = [str(i) for i in range(10)] + \
               [chr(ord('a') + i) for i in range(26)]
 
 
-def load_clients(path="data/train_data.npy"):
+def load_clients(path="data/train_data.npy", invert=True):
     """Load the 100 clients. Returns a list of (X, y) tuples, one per client."""
     raw = np.load(path, allow_pickle=True)
     clients = []
     for c in raw:
         # Flatten each 28x28 image into a 784-dim vector for the fully connected network
         X = np.asarray(c["images"], dtype=np.float32).reshape(-1, 784)
+        if invert:
+            X = 1.0 - X  # background 1 -> 0, strokes become bright; stabilizes training
         y = np.asarray(c["labels"], dtype=np.int64)
         clients.append((X, y))
     return clients
 
 
-def load_test(path="data/test_data.npy"):
+def load_test(path="data/test_data.npy", invert=True):
     """Load the held-out test set. Use ONLY for final evaluation, never for training."""
     raw = np.load(path, allow_pickle=True)[0]
     X = np.asarray(raw["images"], dtype=np.float32).reshape(-1, 784)
+    if invert:
+        X = 1.0 - X
     y = np.asarray(raw["labels"], dtype=np.int64)
     return X, y
 
@@ -38,11 +42,11 @@ def split_client(X, y, val_frac=0.2, rng=None):
     return train, val
 
 
-def load_federated(path="data/train_data.npy", seed=0):
+def load_federated(path="data/train_data.npy", seed=0, invert=True):
     """Load all clients and split each one locally into train/val."""
     rng = np.random.default_rng(seed)
     out = []
-    for X, y in load_clients(path):
+    for X, y in load_clients(path, invert=invert):
         tr, va = split_client(X, y, rng=rng)
         out.append({"train": tr, "val": va})
     return out
