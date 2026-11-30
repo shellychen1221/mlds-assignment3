@@ -107,7 +107,7 @@ python src/dp.py --b 0                              # must reproduce final_test.
 
 ## Implementation notes
 
-- **Pixel inversion.** The raw images have a white background (value 1). I invert them (`1 - x`) so the background is 0; without this, centralized training oscillated between 41% and 60% accuracy.
+- **Pixel inversion.** The raw images have a white background (value 1). I invert them (`1 - x`) so the background is 0; without this, centralized training reached only 57.7% validation accuracy after 30 epochs, with drops of up to 17 points between epochs (80.3% with inversion).
 - **Weighted metrics.** Aggregated loss and accuracy sum correct predictions and losses over all clients before dividing, so large clients count proportionally.
-- **Ray actors.** Actors are created only for the clients selected in a round, use 1 CPU each, and are killed as soon as their update returns. An actor holds its CPU for its whole lifetime, so waiting for all of them before killing any deadlocks when the machine has fewer CPUs than clients per round. Ray workers get `src/` on their `PYTHONPATH` through `runtime_env`, and actors copy arrays from the object store because they are read-only.
+- **Ray actors.** Actors are created only for the clients selected in a round, use 1 CPU each, and are killed as soon as their update returns. An actor holds its CPU for its whole lifetime, so waiting for all of them before killing any would deadlock on a machine with fewer CPUs than clients per round. Ray workers get `src/` on their `PYTHONPATH` through `runtime_env`, and actors copy arrays from the object store because they are read-only.
 - **Laplace noise.** Noise is added once to each client's training images before training (not every epoch, which would average it away). Validation and test data stay clean.
