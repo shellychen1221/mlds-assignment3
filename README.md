@@ -6,7 +6,7 @@ FedAvg on Federated EMNIST (100 clients, 62 classes), parallel client updates wi
 
 ```bash
 python -m venv venv
-source venv/bin/activate
+source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
@@ -36,6 +36,7 @@ src/
   plot_noise_examples.py  Example images under different noise scales
 experiments/
   sanity_tests.py                 Fast validation tests T1-T8
+  first_rounds_trace.py           Step-by-step trace of the first 10 FedAvg rounds (P1-P5)
   test_ray_matches_sequential.py  Ray FedAvg == sequential FedAvg
   iid_vs_noniid.py                Effect of the non-IID partition (+ per-client fairness plot)
   seed_robustness.py              Final configuration over 3 seeds
@@ -68,6 +69,7 @@ Each test states a prediction from theory before running, then checks the observ
 
 ```bash
 python experiments/sanity_tests.py                  # T1-T8, ~20 s, prints PASS/FAIL per test
+python experiments/first_rounds_trace.py            # first 10 rounds, ~1 min, prints PASS/FAIL for P1-P5
 python experiments/test_ray_matches_sequential.py   # ~1 min
 python experiments/iid_vs_noniid.py                 # ~1 min
 python experiments/seed_robustness.py               # ~3 min
@@ -87,6 +89,7 @@ python src/dp.py --b 0                              # must reproduce final_test.
 | T8 | Laplace noise statistics | mean 0, E\|ε\| = b, Var = 2b² | matches for b ∈ {0, 0.1, 0.5, 2} |
 | Ray | Ray vs. sequential, same seed | identical weights | max diff 0, same clients every round |
 | b = 0 | Laplace with b = 0 vs. no noise | identical run | identical to 4 decimals |
+| Trace | First 10 rounds, fixed seed, every selected client | P1 local training lowers each client's loss; P2 aggregated model is worse on each client than its own local model (client drift); P3 aggregated model beats the round's starting model; P4 weights = n_k / Σn; P5 val accuracy rises | All 5 hold; val acc 0.4% → 55.0%, rising in 10/10 rounds |
 | Baseline | FedAvg vs. centralized | FedAvg slightly below | 76.2% vs. 80.3% val |
 | IID | Shuffle data across clients, same sizes | faster, higher, fairer | 70% val in 44 vs. 63 rounds; per-client std halved |
 | Seeds | 3 seeds, final configuration | within ~1 point | 76.8% ± 0.3% test |
