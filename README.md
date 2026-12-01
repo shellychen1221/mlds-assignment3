@@ -41,6 +41,8 @@ experiments/
   iid_vs_noniid.py                Effect of the non-IID partition (+ per-client fairness plot)
   seed_robustness.py              Final configuration over 3 seeds
   ray_timeline.py                 Timeline (Gantt chart) of Ray client actors
+  edge_case_tests.py              E1-E4: forces each edge case to happen and checks the result
+  per_class_vs_b.py               Per-class test accuracy vs. noise scale b (Figure 16)
 plots/      All figures
 results/    JSON logs of every run and the final model weights
 ```
@@ -74,6 +76,8 @@ python experiments/test_ray_matches_sequential.py   # ~1 min
 python experiments/iid_vs_noniid.py                 # ~1 min
 python experiments/seed_robustness.py               # ~3 min
 python experiments/ray_timeline.py                  # ~30 s, plots/ray_timeline.png
+python experiments/edge_case_tests.py               # ~1 min, E1-E4, prints PASS/FAIL
+python experiments/per_class_vs_b.py                # ~7 min, plots/per_class_vs_b.png
 python src/dp.py --b 0                              # must reproduce final_test.py exactly
 ```
 
@@ -92,7 +96,11 @@ python src/dp.py --b 0                              # must reproduce final_test.
 | Trace | First 10 rounds, fixed seed, every selected client | P1 local training lowers each client's loss; P2 aggregated model is worse on each client than its own local model (client drift); P3 aggregated model beats the round's starting model; P4 weights = n_k / Σn; P5 val accuracy rises | All 5 hold; val acc 0.4% → 55.0%, rising in 10/10 rounds |
 | Baseline | FedAvg vs. centralized | FedAvg slightly below | 76.2% vs. 80.3% val |
 | IID | Shuffle data across clients, same sizes | faster, higher, fairer | 70% val in 44 vs. 63 rounds; per-client std halved |
-| Seeds | 3 seeds, final configuration | within ~1 point | 76.8% ± 0.3% test |
+| Seeds | 3 seeds, final configuration | within ~1 point | 76.8% ± 0.3% test (mean ± std) |
+| E1 | C = 0.001 (C x K rounds to 0) | exactly 1 client per round | 1 client in each of 5 rounds |
+| E2 | Synthetic clients with n = 1, 2, 3, 5 | no crash; val >= 1 whenever n >= 2 | n=2,3,5 get 1 val sample; n=1 keeps its sample for training |
+| E3 | Wipe a never-selected vs. a selected client's images | 0 change vs. some change | 0 vs. 4.4e-3 max weight difference |
+| E4 | Ray limited to 2 CPUs, 4 clients per round | actors queue, no deadlock | 3/3 rounds complete, 4.6-5.1 s per round |
 | Ray timeline | Actor start/end times over 5 rounds, 8 CPUs | 4 actors per round run concurrently; each actor lives only within its round | All 4 start together each round; startup 1.95 s vs. training 0.83 s per actor |
 
 ## Main results
@@ -100,7 +108,7 @@ python src/dp.py --b 0                              # must reproduce final_test.
 | Setting | Test accuracy |
 |---|---|
 | Centralized baseline (30 epochs, val) | 80.3% |
-| FedAvg, C = 0.1, E = 10, 200 rounds | 76.8% ± 0.3% (3 seeds) |
+| FedAvg, C = 0.1, E = 10, 200 rounds | 76.8% ± 0.3% (mean ± std, 3 seeds) |
 | Ray FedAvg, 4 clients/round, E = 10, 200 rounds | 75.8% |
 | FedAvg + Laplace noise, b = 0.1 (chosen) | 71.5% |
 | FedAvg + Laplace noise, b = 0.5 | 54.0% |
@@ -109,5 +117,5 @@ python src/dp.py --b 0                              # must reproduce final_test.
 
 - **Pixel inversion.** The raw images have a white background (value 1). I invert them (`1 - x`) so the background is 0; without this, centralized training reached only 57.7% validation accuracy after 30 epochs, with drops of up to 17 points between epochs (80.3% with inversion).
 - **Weighted metrics.** Aggregated loss and accuracy sum correct predictions and losses over all clients before dividing, so large clients count proportionally.
-- **Ray actors.** Actors are created only for the clients selected in a round, use 1 CPU each, and are killed as soon as their update returns. An actor holds its CPU for its whole lifetime, so waiting for all of them before killing any would deadlock on a machine with fewer CPUs than clients per round. Ray workers get `src/` on their `PYTHONPATH` through `runtime_env`, and actors copy arrays from the object store because they are read-only.
+- **Ray actors.** Actors are created only for the clients selected in a round, use 1 CPU each, and are killed as soon as their update returns. An actor holds its CPU for its whole lifetime, so waiting for all of them before killing any would deadlock on a machine with fewer CPUs than clients per round. With 4 clients per round, Ray takes 2.12 s per round versus 0.19 s for the sequential version, because actor startup dominates for a model this small. Ray workers get `src/` on their `PYTHONPATH` through `runtime_env`, and actors copy arrays from the object store because they are read-only.
 - **Laplace noise.** Noise is added once to each client's training images before training (not every epoch, which would average it away). Validation and test data stay clean.
